@@ -46,16 +46,65 @@ REST API и адаптивный SPA-интерфейс для информац�
 
 ## Быстрый старт (Docker)
 
-Для запуска нужны только Docker Engine и Compose plugin. `docker compose up`
-поднимает PostgreSQL, API, frontend и автоматически применяет миграции и
-демо-данные.
+Проект одинаково запускается на Linux, macOS и Windows. На Windows нужен
+Docker Desktop в режиме Linux containers (включён по умолчанию) с Compose v2,
+на Linux — Docker Engine и плагин `docker-compose-plugin`.
+
+> Используется команда **`docker compose`** (с пробелом). Устаревший
+> `docker-compose` v1 несовместим с современным Docker Engine и падает с
+> `KeyError: 'ContainerConfig'`; проект его не поддерживает.
+
+Проверка окружения:
 
 ```bash
-# .env не обязателен: compose использует значения по умолчанию.
-# Скопируйте шаблон, если нужно изменить порты или SECRET_KEY.
-cp .env.example .env
+docker --version
+docker compose version
+```
 
-docker compose up -d --build
+### Linux / macOS / WSL / Git Bash
+
+```bash
+./start.sh
+```
+
+Скрипт проверит Docker и Compose v2, соберёт образы и дождётся статуса
+`healthy`. Если после клонирования потерян бит выполнения:
+`chmod +x start.sh`.
+
+### Windows (PowerShell или cmd)
+
+```bat
+.\start.cmd
+```
+
+В PowerShell указывайте `.\` перед именем файла — текущий каталог не входит
+в `PATH` по умолчанию. В cmd команда `start.cmd` тоже работает.
+
+Тот же сценарий: проверка Docker Desktop и Compose v2, сборка и ожидание
+health-check. При ошибке скрипт выведет последние логи контейнеров.
+
+### Запуск вручную (обе платформы)
+
+```bash
+docker compose up -d --build --wait
+```
+
+`.env` не обязателен: compose использует значения по умолчанию. Скопируйте
+шаблон, если нужно изменить порты или `SECRET_KEY`:
+
+```bash
+# Linux / macOS / Git Bash
+cp .env.example .env
+```
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bat
+rem Windows cmd
+copy .env.example .env
 ```
 
 После сборки приложение доступно по адресу **http://localhost:5173**.
@@ -79,6 +128,9 @@ curl http://localhost:5173/health
 # тот же ответ через nginx
 ```
 
+В Windows PowerShell используйте `curl.exe`: встроенный `curl` является
+алиасом `Invoke-WebRequest` и не поддерживает те же флаги.
+
 Сервисы:
 
 - Frontend — http://localhost:5173
@@ -98,6 +150,21 @@ curl http://localhost:5173/health
 docker compose down          # без удаления данных
 docker compose down -v       # вместе с томом PostgreSQL
 ```
+
+### Если запуск не удался
+
+- `KeyError: 'ContainerConfig'` или traceback Python из
+  `/usr/bin/docker-compose` — вызвана устаревшая команда `docker-compose` v1.
+  Используйте `docker compose` (v2), `./start.sh` или `.\start.cmd`.
+- `docker: command not found` или `Docker daemon is not running` — запустите
+  Docker Desktop (Windows/macOS) либо службу `docker` (Linux).
+- `port is already allocated` — измените `FRONTEND_PORT`, `BACKEND_PORT` или
+  `POSTGRES_PORT` в `.env`.
+- Ошибки вида `\r: not found` в shell-скриптах — CRLF-окончания строк.
+  В репозитории включён `.gitattributes`; выполните повторный checkout или
+  `git add --renormalize .`.
+- Если контейнер не стал `healthy`, посмотрите логи:
+  `docker compose logs --tail=100`.
 
 ## Демо-данные
 
@@ -129,6 +196,8 @@ curl -s http://localhost:8000/api/v1/auth/me \
 
 Требуется Python 3.12 и запущенный PostgreSQL (можно только контейнер `db`).
 
+### Linux / macOS
+
 ```bash
 docker compose up -d db
 
@@ -141,6 +210,25 @@ alembic upgrade head
 python -m app.seed
 uvicorn app.main:app --reload
 ```
+
+### Windows (PowerShell)
+
+```powershell
+docker compose up -d db
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend\requirements-dev.txt
+
+cd backend
+alembic upgrade head
+python -m app.seed
+uvicorn app.main:app --reload
+```
+
+Если PowerShell блокирует активацию окружения, разрешите локальные скрипты
+для текущего пользователя:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
 Если в системе не установлен пакет `python3-venv` и `venv` создаётся без pip:
 
@@ -294,6 +382,9 @@ PostgreSQL. Покрыты сценарии аутентификации и ро
 │   ├── DETAILED.md                 # подробное описание системы
 │   └── SUMMARY.md                  # краткая выжимка
 ├── docker-compose.yml
+├── start.sh                        # запуск на Linux/macOS/WSL/Git Bash
+├── start.cmd                       # запуск на Windows (PowerShell/cmd)
+├── .gitattributes                  # единые окончания строк
 ├── .env.example
 ├── README.md
 └── ROADMAP.md
@@ -329,8 +420,9 @@ toast-уведомления, вход и регистрация, восстан
 возврат фокуса из модальных окон и `prefers-reduced-motion`. Lighthouse
 accessibility — 100 для страницы входа, дашборда и отчётов.
 
-Для показа или тестирования достаточно выполнить `docker compose up -d
---build`: PostgreSQL, API и собранный frontend запустятся вместе, миграции и
+Для показа или тестирования достаточно выполнить `./start.sh` (Linux/macOS)
+или `.\start.cmd` (Windows) — либо вручную `docker compose up -d --build
+--wait`: PostgreSQL, API и собранный frontend запустятся вместе, миграции и
 демо-данные применятся автоматически. Nginx раздаёт SPA и проксирует API,
 поэтому приложение открывается по одному адресу.
 
