@@ -22,8 +22,12 @@ from app.models import (
     UserRole,
 )
 from app.schemas.training import EnrollmentCreate
-from app.services.clients import get_client_by_user_id_or_404, get_client_or_404
-from app.services.sessions import get_session_or_404
+from app.services.clients import (
+    get_client_by_user_id_or_404,
+    get_client_for_update_or_404,
+    get_client_or_404,
+)
+from app.services.sessions import get_session_or_404, lock_session_or_404
 
 
 def _enrollment_options():
@@ -58,6 +62,28 @@ async def get_enrollment_or_404(
     return enrollment
 
 
+async def get_enrollment_for_update_or_404(
+    db: AsyncSession,
+    enrollment_id: uuid.UUID,
+) -> Enrollment:
+    """Блокирует запись до конца транзакции и возвращает свежие данные."""
+    locked_id = await db.scalar(
+        select(Enrollment.id).where(Enrollment.id == enrollment_id).with_for_update()
+    )
+    if locked_id is None:
+        raise NotFoundError("Запись на тренировку не найдена")
+
+    enrollment = await db.scalar(
+        select(Enrollment)
+        .where(Enrollment.id == enrollment_id)
+        .options(*_enrollment_full_options())
+        .execution_options(populate_existing=True)
+    )
+    if enrollment is None:
+        raise NotFoundError("Запись на тренировку не найдена")
+    return enrollment
+
+
 def _ensure_trainer_owns_session(enrollment: Enrollment, actor: User) -> None:
     if actor.role == UserRole.ADMIN:
         return
@@ -85,17 +111,20 @@ async def enroll(
         if payload.client_id is not None and payload.client_id != client.id:
             raise ForbiddenError("Можно записаться только на себя")
 
-    session = await get_session_or_404(db, session_id)
+    session = await lock_session_or_404(db, session_id)
+    client = await get_client_for_update_or_404(db, client.id)
     if session.is_cancelled:
         raise ConflictError("Тренировка отменена")
     if ensure_utc(session.starts_at) <= utcnow():
         raise ConflictError("Запись на тренировку закрыта")
 
     existing = await db.scalar(
-        select(Enrollment).where(
+        select(Enrollment)
+        .where(
             Enrollment.session_id == session.id,
             Enrollment.client_id == client.id,
         )
+        .with_for_update()
     )
     reactivate = False
     if existing is not None:
@@ -118,6 +147,7 @@ async def enroll(
             Membership.ends_at >= session_date,
         )
         .order_by(Membership.ends_at.asc())
+        .with_for_update()
     )
     if membership is None:
         raise ConflictError("Нет действующего абонемента на дату тренировки. Оформите абонемент.")
@@ -181,6 +211,7 @@ async def cancel_enrollment(
     *,
     actor: User,
 ) -> Enrollment:
+    enrollment = await get_enrollment_for_update_or_404(db, enrollment.id)
     if (
         actor.role == UserRole.ADMIN
         or actor.role == UserRole.CLIENT
@@ -258,6 +289,7 @@ async def mark_attendance(
     actor: User,
     note: str | None,
 ) -> Enrollment:
+    enrollment = await get_enrollment_for_update_or_404(db, enrollment.id)
     _ensure_trainer_owns_session(enrollment, actor)
 
     if enrollment.status != EnrollmentStatus.ACTIVE:
@@ -265,7 +297,14 @@ async def mark_attendance(
     if enrollment.session.is_cancelled:
         raise ConflictError("Тренировка отменена")
 
-    membership = enrollment.membership
+    if enrollment.membership_id is None:
+        raise ConflictError("Не найден абонемент, по которому оформлена запись")
+    membership = await db.scalar(
+        select(Membership)
+        .where(Membership.id == enrollment.membership_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if membership is None:
         raise ConflictError("Не найден абонемент, по которому оформлена запись")
 
@@ -296,6 +335,7 @@ async def mark_no_show(
     *,
     actor: User,
 ) -> Enrollment:
+    enrollment = await get_enrollment_for_update_or_404(db, enrollment.id)
     _ensure_trainer_owns_session(enrollment, actor)
     if enrollment.status != EnrollmentStatus.ACTIVE:
         raise ConflictError("Отметить неявку можно только для активной записи")

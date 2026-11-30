@@ -18,8 +18,13 @@ from app.models import (
     UserRole,
 )
 from app.schemas.training import TrainingSessionCreate, TrainingSessionUpdate
-from app.services.rooms import get_room_or_404
-from app.services.trainers import get_trainer_by_user_id_or_404
+from app.services.rooms import get_room_for_update_or_404
+from app.services.trainers import (
+    get_trainer_by_user_id_for_update_or_404,
+    get_trainer_by_user_id_or_404,
+    get_trainer_for_update_or_404,
+    get_trainer_or_404,
+)
 
 
 def _session_options():
@@ -42,21 +47,47 @@ async def get_session_or_404(
     return session
 
 
+async def lock_session_or_404(
+    db: AsyncSession,
+    session_id: uuid.UUID,
+) -> TrainingSession:
+    """Блокирует тренировку до конца транзакции и возвращает свежие данные."""
+    locked_id = await db.scalar(
+        select(TrainingSession.id).where(TrainingSession.id == session_id).with_for_update()
+    )
+    if locked_id is None:
+        raise NotFoundError("Тренировка не найдена")
+
+    session = await db.scalar(
+        select(TrainingSession)
+        .where(TrainingSession.id == session_id)
+        .options(*_session_options())
+        .execution_options(populate_existing=True)
+    )
+    if session is None:
+        raise NotFoundError("Тренировка не найдена")
+    return session
+
+
 async def _resolve_trainer(
     db: AsyncSession,
     payload: TrainingSessionCreate | TrainingSessionUpdate,
     actor: User,
+    *,
+    lock: bool = False,
 ) -> TrainerProfile:
     if actor.role == UserRole.ADMIN:
         if payload.trainer_id is None:
             raise ConflictError("Укажите тренера для тренировки")
-        trainer = await db.get(TrainerProfile, payload.trainer_id)
-        if trainer is None:
-            raise NotFoundError("Тренер не найден")
-        return trainer
+        if lock:
+            return await get_trainer_for_update_or_404(db, payload.trainer_id)
+        return await get_trainer_or_404(db, payload.trainer_id)
 
     if actor.role == UserRole.TRAINER:
-        trainer = await get_trainer_by_user_id_or_404(db, actor.id)
+        if lock:
+            trainer = await get_trainer_by_user_id_for_update_or_404(db, actor.id)
+        else:
+            trainer = await get_trainer_by_user_id_or_404(db, actor.id)
         if payload.trainer_id is not None and payload.trainer_id != trainer.id:
             raise ForbiddenError("Тренер может создавать тренировки только для себя")
         return trainer
@@ -118,8 +149,8 @@ async def create_session(
     *,
     actor: User,
 ) -> TrainingSession:
-    trainer = await _resolve_trainer(db, payload, actor)
-    room = await get_room_or_404(db, payload.room_id)
+    room = await get_room_for_update_or_404(db, payload.room_id)
+    trainer = await _resolve_trainer(db, payload, actor, lock=True)
     if not room.is_active:
         raise ConflictError("Зал недоступен")
 
@@ -160,28 +191,27 @@ async def update_session(
     *,
     actor: User,
 ) -> TrainingSession:
+    session = await lock_session_or_404(db, session.id)
     _ensure_can_manage(session, actor)
     data = payload.model_dump(exclude_unset=True)
 
-    trainer_id = session.trainer_id
-    if data.get("trainer_id") is not None:
-        trainer = await _resolve_trainer(db, payload, actor)
+    room_id = data.get("room_id") or session.room_id
+    room = await get_room_for_update_or_404(db, room_id)
+    if not room.is_active:
+        raise ConflictError("Зал недоступен")
+
+    if payload.trainer_id is not None:
+        trainer = await _resolve_trainer(db, payload, actor, lock=True)
+        trainer_id = trainer.id
+    else:
+        trainer = await get_trainer_for_update_or_404(db, session.trainer_id)
         trainer_id = trainer.id
 
-    room_id = session.room_id
-    if data.get("room_id") is not None:
-        room = await get_room_or_404(db, data["room_id"])
-        if not room.is_active:
-            raise ConflictError("Зал недоступен")
-        room_id = room.id
-    else:
-        room = await get_room_or_404(db, session.room_id)
-
-    starts_at = ensure_utc(data.get("starts_at", session.starts_at))
-    ends_at = ensure_utc(data.get("ends_at", session.ends_at))
+    starts_at = ensure_utc(data.get("starts_at") or session.starts_at)
+    ends_at = ensure_utc(data.get("ends_at") or session.ends_at)
     starts_at, ends_at = _validate_times(starts_at, ends_at)
 
-    capacity = data.get("capacity", session.capacity)
+    capacity = data.get("capacity") or session.capacity
     if capacity > room.capacity:
         raise ConflictError(
             f"Вместимость тренировки не может превышать вместимость зала ({room.capacity})"
@@ -223,6 +253,7 @@ async def cancel_session(
     *,
     actor: User,
 ) -> TrainingSession:
+    session = await lock_session_or_404(db, session.id)
     _ensure_can_manage(session, actor)
     if session.is_cancelled:
         raise ConflictError("Тренировка уже отменена")

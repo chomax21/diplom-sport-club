@@ -79,8 +79,9 @@ Frontend собирается Vite и раздаётся nginx, который �
 
 ## Состояние проекта
 
-- этапы F0–F9 завершены; полный стек запускается одной командой через Docker Compose;
-- backend: 16 pytest-тестов, frontend: 45 базовых Vitest-тестов;
+- этапы F0–F11 завершены; полный стек запускается одной командой через Docker Compose;
+- backend: 21 pytest-тест и отдельный PostgreSQL-тест на конкурентную запись;
+- frontend: 45 базовых Vitest-тестов;
 - `build`, `lint` и `format:check` проходят;
 - axe-core: 0 нарушений WCAG 2.1/2.2 AA;
 - Lighthouse accessibility: 100 для `/login`, `/app` и `/app/reports`;

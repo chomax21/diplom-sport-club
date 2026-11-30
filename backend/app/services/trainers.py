@@ -73,6 +73,38 @@ async def get_trainer_by_user_id_or_404(
     return trainer
 
 
+async def get_trainer_for_update_or_404(
+    db: AsyncSession,
+    trainer_id: uuid.UUID,
+) -> TrainerProfile:
+    """Блокирует строку тренера до конца транзакции и возвращает свежие данные."""
+    locked_id = await db.scalar(
+        select(TrainerProfile.id).where(TrainerProfile.id == trainer_id).with_for_update()
+    )
+    if locked_id is None:
+        raise NotFoundError("Тренер не найден")
+
+    trainer = await db.scalar(
+        select(TrainerProfile)
+        .where(TrainerProfile.id == trainer_id)
+        .options(_trainer_loaders())
+        .execution_options(populate_existing=True)
+    )
+    if trainer is None:
+        raise NotFoundError("Тренер не найден")
+    return trainer
+
+
+async def get_trainer_by_user_id_for_update_or_404(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+) -> TrainerProfile:
+    trainer_id = await db.scalar(select(TrainerProfile.id).where(TrainerProfile.user_id == user_id))
+    if trainer_id is None:
+        raise NotFoundError("Профиль тренера не найден")
+    return await get_trainer_for_update_or_404(db, trainer_id)
+
+
 async def update_trainer(
     db: AsyncSession,
     trainer: TrainerProfile,

@@ -44,7 +44,7 @@ async def cancel_enrollment(
     db: DbSession,
     current_user: CurrentUser,
 ) -> EnrollmentRead:
-    enrollment = await enrollment_service.get_enrollment_or_404(db, enrollment_id)
+    enrollment = await enrollment_service.get_enrollment_for_update_or_404(db, enrollment_id)
     updated = await enrollment_service.cancel_enrollment(db, enrollment, actor=current_user)
     return EnrollmentRead.model_validate(updated)
 
@@ -60,7 +60,7 @@ async def mark_attendance(
     current_user: StaffUser,
     payload: AttendanceMark | None = None,
 ) -> EnrollmentRead:
-    enrollment = await enrollment_service.get_enrollment_or_404(db, enrollment_id)
+    enrollment = await enrollment_service.get_enrollment_for_update_or_404(db, enrollment_id)
     updated = await enrollment_service.mark_attendance(
         db,
         enrollment,
@@ -80,6 +80,6 @@ async def mark_no_show(
     db: DbSession,
     current_user: StaffUser,
 ) -> EnrollmentRead:
-    enrollment = await enrollment_service.get_enrollment_or_404(db, enrollment_id)
+    enrollment = await enrollment_service.get_enrollment_for_update_or_404(db, enrollment_id)
     updated = await enrollment_service.mark_no_show(db, enrollment, actor=current_user)
     return EnrollmentRead.model_validate(updated)

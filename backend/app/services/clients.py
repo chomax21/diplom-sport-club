@@ -64,6 +64,28 @@ async def get_client_by_user_id_or_404(db: AsyncSession, user_id: uuid.UUID) -> 
     return client
 
 
+async def get_client_for_update_or_404(
+    db: AsyncSession,
+    client_id: uuid.UUID,
+) -> ClientProfile:
+    """Блокирует профиль клиента до конца транзакции и возвращает свежие данные."""
+    locked_id = await db.scalar(
+        select(ClientProfile.id).where(ClientProfile.id == client_id).with_for_update()
+    )
+    if locked_id is None:
+        raise NotFoundError("Клиент не найден")
+
+    client = await db.scalar(
+        select(ClientProfile)
+        .where(ClientProfile.id == client_id)
+        .options(_client_loaders())
+        .execution_options(populate_existing=True)
+    )
+    if client is None:
+        raise NotFoundError("Клиент не найден")
+    return client
+
+
 async def update_client(
     db: AsyncSession,
     client: ClientProfile,
