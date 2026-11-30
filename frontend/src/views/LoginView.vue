@@ -7,9 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { z } from 'zod'
 
 import { getApiErrorMessage } from '@/api/errors'
-import type { UserRole } from '@/api/types'
 import AuthShell from '@/components/layout/AuthShell.vue'
-import { roleLabel } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toasts'
 
@@ -29,7 +27,7 @@ const schema = toTypedSchema(
   }),
 )
 
-const { handleSubmit, errors, defineField, isSubmitting, setFieldValue } = useForm({
+const { handleSubmit, errors, defineField, isSubmitting } = useForm({
   validationSchema: schema,
   initialValues: {
     email: '',
@@ -47,24 +45,6 @@ const redirectTarget = computed(() => {
   const value = route.query.redirect
   return typeof value === 'string' && value.startsWith('/app') ? value : '/app'
 })
-
-interface DemoAccount {
-  role: UserRole
-  email: string
-  password: string
-}
-
-const demoAccounts: DemoAccount[] = [
-  { role: 'admin', email: 'admin@sportsclub.ru', password: 'Admin12345' },
-  { role: 'trainer', email: 'trainer@sportsclub.ru', password: 'Trainer12345' },
-  { role: 'client', email: 'client@sportsclub.ru', password: 'Client12345' },
-]
-
-function fillDemo(account: DemoAccount): void {
-  serverError.value = ''
-  setFieldValue('email', account.email)
-  setFieldValue('password', account.password)
-}
 
 const onSubmit = handleSubmit(async (values) => {
   serverError.value = ''
@@ -166,34 +146,6 @@ const inputClass =
         {{ isSubmitting ? 'Входим…' : 'Войти' }}
       </button>
     </form>
-
-    <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div class="flex items-center justify-between gap-2">
-        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Демо-доступ</p>
-        <span class="text-[11px] text-slate-400">нажмите, чтобы заполнить</span>
-      </div>
-      <div class="mt-3 grid gap-2">
-        <button
-          v-for="account in demoAccounts"
-          :key="account.role"
-          type="button"
-          class="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left transition hover:border-brand-200 hover:bg-brand-50/50"
-          @click="fillDemo(account)"
-        >
-          <span class="min-w-0">
-            <span class="block text-sm font-medium text-slate-800">{{
-              roleLabel(account.role)
-            }}</span>
-            <span class="block truncate text-xs text-slate-500">{{ account.email }}</span>
-          </span>
-          <span
-            class="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600"
-          >
-            {{ account.password }}
-          </span>
-        </button>
-      </div>
-    </div>
 
     <template #footer>
       Нет аккаунта?

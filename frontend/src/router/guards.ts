@@ -1,5 +1,6 @@
 import type { Router } from 'vue-router'
 
+import type { UserRole } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 
 function safeRedirect(value: unknown): string {
@@ -30,7 +31,8 @@ export function installAuthGuards(router: Router): void {
       }
     }
 
-    if (to.meta.roles?.length && !auth.hasRole(to.meta.roles)) {
+    const requiredRoles = to.meta.roles as UserRole[] | undefined
+    if (requiredRoles?.length && !auth.hasRole(requiredRoles)) {
       return {
         name: 'forbidden',
         query: { from: to.fullPath },

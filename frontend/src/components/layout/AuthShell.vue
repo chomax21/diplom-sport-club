@@ -58,7 +58,7 @@ const features = [
         aria-hidden="true"
       />
 
-      <RouterLink to="/" class="relative inline-flex min-h-11 items-center gap-3">
+      <RouterLink to="/login" class="relative inline-flex min-h-11 items-center gap-3">
         <span
           class="grid size-11 place-items-center rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-900/40"
         >
@@ -108,7 +108,7 @@ const features = [
       <div
         class="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3.5 sm:px-6 lg:hidden"
       >
-        <RouterLink to="/" class="flex min-h-11 min-w-0 items-center gap-2.5">
+        <RouterLink to="/login" class="flex min-h-11 min-w-0 items-center gap-2.5">
           <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-600 text-white">
             <Dumbbell :size="18" aria-hidden="true" />
           </span>
@@ -116,12 +116,6 @@ const features = [
             <span class="block truncate text-sm font-semibold text-slate-900">СпортКлуб</span>
             <span class="block truncate text-[11px] text-slate-500">Личный кабинет</span>
           </span>
-        </RouterLink>
-        <RouterLink
-          to="/"
-          class="inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-        >
-          На главную
         </RouterLink>
       </div>
 

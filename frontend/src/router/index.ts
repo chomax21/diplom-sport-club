@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ForbiddenView from '@/views/ForbiddenView.vue'
-import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
 import RegisterView from '@/views/RegisterView.vue'
@@ -15,11 +14,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'landing',
-      component: HomeView,
-      meta: {
-        title: 'Главная',
-      },
+      redirect: { name: 'dashboard' },
     },
     {
       path: '/login',
@@ -168,17 +163,6 @@ const router = createRouter({
           meta: {
             title: 'Профиль',
             description: 'Личные данные, контакты и настройки учётной записи.',
-          },
-        },
-        {
-          path: 'ui-kit',
-          name: 'ui-kit',
-          component: () => import('@/views/app/UiKitView.vue'),
-          meta: {
-            title: 'UI-кит',
-            description: 'Компоненты интерфейса и состояния для проверки адаптивности.',
-            stage: 'F3',
-            roles: ['admin'],
           },
         },
       ],

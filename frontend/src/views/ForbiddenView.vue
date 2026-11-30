@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, LayoutDashboard, LogIn, ShieldAlert, UserRound } from '@lucide/vue'
+import { LayoutDashboard, LogIn, ShieldAlert, UserPlus, UserRound } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -106,11 +106,11 @@ async function switchAccount(): Promise<void> {
         </button>
         <RouterLink
           v-else
-          to="/"
+          to="/register"
           class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
         >
-          <ArrowLeft :size="16" aria-hidden="true" />
-          На главную
+          <UserPlus :size="16" aria-hidden="true" />
+          Зарегистрироваться
         </RouterLink>
       </div>
     </div>

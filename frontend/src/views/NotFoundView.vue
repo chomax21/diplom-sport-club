@@ -15,11 +15,11 @@ import { RouterLink } from 'vue-router'
       </p>
       <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
         <RouterLink
-          to="/"
+          to="/login"
           class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
         >
           <ArrowLeft :size="16" aria-hidden="true" />
-          На главную
+          Ко входу
         </RouterLink>
         <RouterLink
           to="/app"
